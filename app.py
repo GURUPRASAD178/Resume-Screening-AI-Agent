@@ -6,10 +6,12 @@ import sqlite3
 import hashlib
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime, date
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import plotly.express as px
 from pypdf import PdfReader
 from docx import Document
@@ -418,6 +420,99 @@ def _agent_config():
     }
 
 
+def transcribe_voice_audio(audio_file):
+    config = _agent_config()
+    if not config["api_key"]:
+        raise ValueError("Set OPENAI_API_KEY before transcribing a voice recording.")
+    if not config["base_url"]:
+        raise ValueError("OPENAI_BASE_URL must not be empty.")
+
+    boundary = "----CopilotResumeAgent" + uuid.uuid4().hex
+    model = os.getenv("OPENAI_TRANSCRIPTION_MODEL", "whisper-1").strip() or "whisper-1"
+    filename = getattr(audio_file, "name", "voice.wav") or "voice.wav"
+    audio_type = getattr(audio_file, "type", None) or "audio/wav"
+
+    body = bytearray()
+    body.extend(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="model"\r\n\r\n'
+        f"{model}\r\n".encode("utf-8")
+    )
+    body.extend(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+        f"Content-Type: {audio_type}\r\n\r\n".encode("utf-8")
+    )
+    body.extend(audio_file.getvalue())
+    body.extend(f"\r\n--{boundary}--\r\n".encode("ascii"))
+
+    request = urllib.request.Request(
+        config["base_url"] + "/audio/transcriptions",
+        data=bytes(body),
+        headers={
+            "Authorization": "Bearer " + config["api_key"],
+            "Content-Type": "multipart/form-data; boundary=" + boundary
+        },
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except json.JSONDecodeError as error:
+        raise RuntimeError("AI provider returned invalid JSON for transcription.") from error
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Voice transcription returned HTTP {error.code}: {detail}") from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"Could not connect to the transcription provider: {error.reason}") from error
+    except TimeoutError as error:
+        raise RuntimeError("Voice transcription timed out.") from error
+
+    text = result.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise RuntimeError("The transcription provider returned no text.")
+    return text.strip()
+
+
+def voice_output_button(label, text, height=55):
+    text_json = json.dumps(text)
+    components.html(
+        f"""
+        <style>
+          body {{ margin: 0; }}
+          button {{
+            border: 1px solid #ff4b4b;
+            border-radius: 0.5rem;
+            background: white;
+            color: #262730;
+            padding: 0.45rem 0.75rem;
+            cursor: pointer;
+            font-size: 14px;
+          }}
+          button:hover {{ background: #fff1f1; }}
+        </style>
+        <button type="button" id="voice-button">{label}</button>
+        <script>
+          const text = {text_json};
+          const button = document.getElementById("voice-button");
+          button.addEventListener("click", () => {{
+            if (!("speechSynthesis" in window)) {{
+              alert("Voice playback is not supported by this browser.");
+              return;
+            }}
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = "en-US";
+            utterance.rate = 1;
+            utterance.pitch = 1;
+            window.speechSynthesis.speak(utterance);
+          }});
+        </script>
+        """,
+        height=height
+    )
+
+
 def _agent_request(messages):
     config = _agent_config()
     if not config["api_key"]:
@@ -694,6 +789,13 @@ with tabs[0]:
         metric_cols[2].metric("Top score", f"{top['score']:.1f}/100")
         metric_cols[3].metric("Tracked skills", len(top["required"]))
         st.success(f"Best matching resume: {top['profile']['name']} ({top['score']:.1f}/100).")
+        top_summary = (
+            f"Best matching resume: {top['profile']['name']}, with a score of "
+            f"{top['score']:.1f} out of 100. Matched skills: "
+            f"{', '.join(top['matched']) or 'none'}. Missing skills: "
+            f"{', '.join(top['missing']) or 'none'}."
+        )
+        voice_output_button("Listen to top candidate summary", top_summary)
 
         st.subheader("Candidate suitability scores")
         chart_df = pd.DataFrame([
@@ -800,6 +902,8 @@ with tabs[2]:
         for category, question in questions:
             st.markdown(f"**{category}**")
             st.write(question)
+        interview_text = "\n".join(f"{category}: {question}" for category, question in questions)
+        voice_output_button("Listen to interview questions", interview_text)
         st.download_button(
             "Download interview questions",
             "\n\n".join(f"{category}: {question}" for category, question in questions),
@@ -905,6 +1009,8 @@ with tabs[6]:
         if item.get("role") in {"user", "assistant"} and item.get("content"):
             with st.chat_message(item["role"]):
                 st.markdown(item["content"])
+                if item["role"] == "assistant":
+                    voice_output_button("Listen", item["content"], height=48)
 
     pending_action = st.session_state.get("agent_pending_action")
     if pending_action:
@@ -941,6 +1047,28 @@ with tabs[6]:
             st.session_state.pop("agent_pending_action", None)
             st.session_state.pop("agent_pending_tool_call_id", None)
             try:
+                run_agent_turn(history, conn)
+                st.rerun()
+            except (ValueError, RuntimeError) as error:
+                st.error(str(error))
+
+    voice_recording = st.audio_input(
+        "Record a voice prompt",
+        key="agent_voice_recording",
+        help="Recording stays local until you choose to transcribe it with the configured AI provider."
+    )
+    if st.button("Transcribe and send voice prompt"):
+        if not consent:
+            st.error("Enable the data-sharing consent checkbox before transcribing or sending a voice prompt.")
+        elif st.session_state.get("agent_pending_action"):
+            st.error("Confirm or cancel the pending candidate update before starting another request.")
+        elif not voice_recording:
+            st.error("Record a voice prompt first.")
+        else:
+            try:
+                voice_prompt = transcribe_voice_audio(voice_recording)
+                st.success("Transcription: " + voice_prompt)
+                history.append({"role": "user", "content": voice_prompt})
                 run_agent_turn(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:

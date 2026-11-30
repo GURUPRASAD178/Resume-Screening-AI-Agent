@@ -18,6 +18,7 @@ Upload PDF or DOCX resumes, configure the scoring model, compare candidates, man
 - **Side-by-side comparisons** with interactive Plotly visualizations
 - **Candidate-specific interview prompts** based on matched skills and gaps
 - **AI agent** for evidence-grounded recruiter assistance with confirmation-gated record updates
+- **Voice features** for spoken summaries, interview questions, assistant responses, and voice prompts
 - **Local recruitment pipeline** with statuses and recruiter notes
 - **Consolidated exports** as PDF, Excel, and CSV
 - **Human oversight first**: scores support decisions but do not replace recruiter judgment
@@ -134,6 +135,7 @@ The **AI Agent** tab uses an OpenAI-compatible Chat Completions endpoint with to
 | `OPENAI_API_KEY` | API key for the configured provider (required) | None |
 | `OPENAI_BASE_URL` | Provider API base URL | `https://api.openai.com/v1` |
 | `OPENAI_MODEL` | Provider model name; it must support tool calling | `gpt-4o-mini` |
+| `OPENAI_TRANSCRIPTION_MODEL` | Audio transcription model used for recorded prompts | `whisper-1` |
 
 PowerShell example for the current terminal session:
 
@@ -147,6 +149,12 @@ py -m streamlit run app.py
 ```
 
 In the AI Agent tab, enable the data-sharing consent checkbox before sending a prompt. The provider may receive the prompt, job description, candidate names, screening summaries, and only the resume excerpts requested by the agent. Review the provider's data-handling terms before use. The agent cannot set a candidate to **Not selected**; any other proposed status or recruiter-note change must be explicitly confirmed in the interface before it is saved. Candidate decisions remain the recruiter's responsibility.
+
+### Voice Features
+
+- Use the **Listen** controls to read top-candidate summaries, interview questions, and AI assistant responses aloud through browser speech synthesis.
+- Use **Record a voice prompt** in the AI Agent tab to dictate a prompt. Transcription is sent to the configured OpenAI-compatible `/audio/transcriptions` endpoint only after consent and when you select **Transcribe and send voice prompt**.
+- Browser speech playback requires a browser with Web Speech API support. Voice dictation uses the provider model configured by `OPENAI_TRANSCRIPTION_MODEL`; it does not run locally.
 
 ---
 
