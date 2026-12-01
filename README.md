@@ -130,6 +130,8 @@ Open the local URL shown by Streamlit, usually `http://localhost:8501`.
 
 The **AI Agent** tab uses an OpenAI-compatible Chat Completions endpoint with tool-calling support. Configure these environment variables before starting Streamlit:
 
+For local development, you can also place these values in a `.env` file in the project root. The app loads `.env` automatically; it should never be committed.
+
 | Variable | Purpose | Default |
 |---|---|---|
 | `OPENAI_API_KEY` | API key for the configured provider (required) | None |
