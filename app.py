@@ -413,10 +413,21 @@ AGENT_ALLOWED_STATUSES = {"Reviewing", "Shortlisted", "Interview", "On hold"}
 
 
 def _agent_config():
+    session_api_key = str(st.session_state.get("agent_api_key", "")).strip()
+    secret_api_key = ""
+    try:
+        secret_api_key = str(st.secrets.get("OPENAI_API_KEY", "")).strip()
+    except Exception:
+        secret_api_key = ""
+
     return {
-        "api_key": os.getenv("OPENAI_API_KEY", "").strip(),
-        "base_url": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
-        "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+        "api_key": session_api_key or os.getenv("OPENAI_API_KEY", "").strip() or secret_api_key,
+        "base_url": str(st.session_state.get("agent_base_url", "")).strip()
+                    or os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
+        "model": str(st.session_state.get("agent_model", "")).strip()
+                 or os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip(),
+        "transcription_model": str(st.session_state.get("agent_transcription_model", "")).strip()
+                               or os.getenv("OPENAI_TRANSCRIPTION_MODEL", "whisper-1").strip()
     }
 
 
@@ -428,7 +439,7 @@ def transcribe_voice_audio(audio_file):
         raise ValueError("OPENAI_BASE_URL must not be empty.")
 
     boundary = "----CopilotResumeAgent" + uuid.uuid4().hex
-    model = os.getenv("OPENAI_TRANSCRIPTION_MODEL", "whisper-1").strip() or "whisper-1"
+    model = config["transcription_model"] or "whisper-1"
     filename = getattr(audio_file, "name", "voice.wav") or "voice.wav"
     audio_type = getattr(audio_file, "type", None) or "audio/wav"
 
@@ -989,6 +1000,34 @@ with tabs[6]:
         "Prompts, candidate names, screening summaries, and requested resume excerpts may be sent "
         "to the configured AI provider after you enable consent below."
     )
+    agent_config = _agent_config()
+    with st.expander("AI provider configuration", expanded=not bool(agent_config["api_key"])):
+        st.text_input(
+            "OpenAI-compatible API key",
+            type="password",
+            key="agent_api_key",
+            help="Stored only in this browser session. It is not written to app.py or the database."
+        )
+        st.text_input(
+            "API base URL",
+            value=agent_config["base_url"],
+            key="agent_base_url"
+        )
+        st.text_input(
+            "Chat model",
+            value=agent_config["model"],
+            key="agent_model"
+        )
+        st.text_input(
+            "Transcription model",
+            value=agent_config["transcription_model"],
+            key="agent_transcription_model"
+        )
+        if st.button("Clear stored provider configuration"):
+            for key in ("agent_api_key", "agent_base_url", "agent_model", "agent_transcription_model"):
+                st.session_state.pop(key, None)
+            st.rerun()
+
     agent_config = _agent_config()
     if agent_config["api_key"]:
         st.caption("AI provider credentials detected. API keys are read from environment variables and are not displayed.")

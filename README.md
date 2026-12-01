@@ -150,6 +150,8 @@ py -m streamlit run app.py
 
 In the AI Agent tab, enable the data-sharing consent checkbox before sending a prompt. The provider may receive the prompt, job description, candidate names, screening summaries, and only the resume excerpts requested by the agent. Review the provider's data-handling terms before use. The agent cannot set a candidate to **Not selected**; any other proposed status or recruiter-note change must be explicitly confirmed in the interface before it is saved. Candidate decisions remain the recruiter's responsibility.
 
+You can enter the API key directly in the **AI provider configuration** expander. It is password-masked and kept only in the Streamlit session; do not paste keys into source code or commit them. For server-managed deployments, you can instead set `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_TRANSCRIPTION_MODEL` as environment variables or Streamlit secrets.
+
 ### Voice Features
 
 - Use the **Listen** controls to read top-candidate summaries, interview questions, and AI assistant responses aloud through browser speech synthesis.
