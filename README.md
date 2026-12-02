@@ -128,7 +128,7 @@ Open the local URL shown by Streamlit, usually `http://localhost:8501`.
 
 ### Optional AI Agent
 
-The **AI Agent** tab uses an OpenAI-compatible Chat Completions endpoint with tool-calling support. Configure these environment variables before starting Streamlit:
+The **AI Agent** tab supports an OpenAI-compatible Chat Completions endpoint with tool-calling support, or a local Ollama server with a tool-calling model. In the AI Agent tab, choose the provider. The existing remote-provider setup remains:
 
 For local development, you can also place these values in a `.env` file in the project root. The app loads `.env` automatically; it should never be committed.
 
@@ -150,6 +150,18 @@ $env:OPENAI_MODEL = "gpt-4o-mini"
 py -m streamlit run app.py
 ```
 
+For local use, install [Ollama](https://ollama.com/), start its local server, and download a model that supports tool calling. For example:
+
+```powershell
+ollama pull qwen3:8b
+$env:AI_PROVIDER = "ollama"
+$env:OLLAMA_BASE_URL = "http://localhost:11434/v1"
+$env:OLLAMA_MODEL = "qwen3:8b"
+py -m streamlit run app.py
+```
+
+The local provider defaults to `http://localhost:11434/v1` and `qwen3:8b`, and does not require an API key unless your Ollama server is configured to require one. In the provider configuration, choose **Ollama (local)**. Local mode sends prompts and candidate information to that Ollama server instead of the remote provider. Ensure the selected model supports OpenAI-compatible tool calling; model availability and performance depend on your machine. Voice transcription remains available only through the configured remote transcription provider.
+
 In the AI Agent tab, enable the data-sharing consent checkbox before sending a prompt. The provider may receive the prompt, job description, candidate names, screening summaries, and only the resume excerpts requested by the agent. Review the provider's data-handling terms before use. The agent cannot set a candidate to **Not selected**; any other proposed status or recruiter-note change must be explicitly confirmed in the interface before it is saved. Candidate decisions remain the recruiter's responsibility.
 
 You can enter the API key directly in the **AI provider configuration** expander. It is password-masked and kept only in the Streamlit session; do not paste keys into source code or commit them. For server-managed deployments, you can instead set `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_TRANSCRIPTION_MODEL` as environment variables or Streamlit secrets.
@@ -157,7 +169,7 @@ You can enter the API key directly in the **AI provider configuration** expander
 ### Voice Features
 
 - Use the **Listen** controls to read top-candidate summaries, interview questions, and AI assistant responses aloud through browser speech synthesis.
-- Use **Record a voice prompt** in the AI Agent tab to dictate a prompt. Transcription is sent to the configured OpenAI-compatible `/audio/transcriptions` endpoint only after consent and when you select **Transcribe and send voice prompt**.
+- Use **Record a voice prompt** in the AI Agent tab to dictate a prompt. Transcription is sent to the configured OpenAI-compatible `/audio/transcriptions` endpoint only after consent and when you select **Transcribe and send voice prompt**; local Ollama mode does not provide voice transcription.
 - Browser speech playback requires a browser with Web Speech API support. Voice dictation uses the provider model configured by `OPENAI_TRANSCRIPTION_MODEL`; it does not run locally.
 
 ---

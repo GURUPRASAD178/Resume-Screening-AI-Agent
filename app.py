@@ -435,19 +435,36 @@ AGENT_ALLOWED_STATUSES = {"Reviewing", "Shortlisted", "Interview", "On hold"}
 
 
 def _agent_config():
-    session_api_key = str(st.session_state.get("agent_api_key", "")).strip()
+    provider_setting = str(
+        st.session_state.get("agent_provider", os.getenv("AI_PROVIDER", "openai"))
+    ).strip().lower()
+    provider = "ollama" if provider_setting in {"ollama", "ollama (local)"} else "openai"
+    api_key_setting = "agent_ollama_api_key" if provider == "ollama" else "agent_api_key"
+    api_key_env = "OLLAMA_API_KEY" if provider == "ollama" else "OPENAI_API_KEY"
+    session_api_key = str(st.session_state.get(api_key_setting, "")).strip()
+    env_api_key = os.getenv(api_key_env, "").strip()
     secret_api_key = ""
-    try:
-        secret_api_key = str(st.secrets.get("OPENAI_API_KEY", "")).strip()
-    except Exception:
-        secret_api_key = ""
+    if provider == "openai":
+        try:
+            secret_api_key = str(st.secrets.get("OPENAI_API_KEY", "")).strip()
+        except Exception:
+            secret_api_key = ""
 
     return {
-        "api_key": session_api_key or os.getenv("OPENAI_API_KEY", "").strip() or secret_api_key,
+        "provider": provider,
+        "api_key": session_api_key or env_api_key or secret_api_key,
         "base_url": str(st.session_state.get("agent_base_url", "")).strip()
-                    or os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
+                    or (
+                        os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1").strip()
+                        if provider == "ollama"
+                        else os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+                    ).rstrip("/"),
         "model": str(st.session_state.get("agent_model", "")).strip()
-                 or os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip(),
+                 or (
+                     os.getenv("OLLAMA_MODEL", "qwen3:8b").strip()
+                     if provider == "ollama"
+                     else os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+                 ),
         "transcription_model": str(st.session_state.get("agent_transcription_model", "")).strip()
                                or os.getenv("OPENAI_TRANSCRIPTION_MODEL", "whisper-1").strip()
     }
@@ -455,6 +472,11 @@ def _agent_config():
 
 def transcribe_voice_audio(audio_file):
     config = _agent_config()
+    if config["provider"] == "ollama":
+        raise ValueError(
+            "Voice transcription is not configured for the local Ollama provider. "
+            "Switch to an OpenAI-compatible transcription provider or enter a text prompt."
+        )
     if not config["api_key"]:
         raise ValueError("Set OPENAI_API_KEY before transcribing a voice recording.")
     if not config["base_url"]:
@@ -548,9 +570,11 @@ def voice_output_button(label, text, height=55):
 
 def _agent_request(messages):
     config = _agent_config()
-    if not config["api_key"]:
+    if not config["api_key"] and config["provider"] != "ollama":
         raise ValueError("Set OPENAI_API_KEY before using the AI Agent.")
     if not config["base_url"] or not config["model"]:
+        if config["provider"] == "ollama":
+            raise ValueError("OLLAMA_BASE_URL and OLLAMA_MODEL must not be empty.")
         raise ValueError("OPENAI_BASE_URL and OPENAI_MODEL must not be empty.")
 
     payload = json.dumps({
@@ -561,13 +585,13 @@ def _agent_request(messages):
         "parallel_tool_calls": False,
         "temperature": 0.2
     }).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if config["api_key"]:
+        headers["Authorization"] = "Bearer " + config["api_key"]
     request = urllib.request.Request(
         config["base_url"] + "/chat/completions",
         data=payload,
-        headers={
-            "Authorization": "Bearer " + config["api_key"],
-            "Content-Type": "application/json"
-        },
+        headers=headers,
         method="POST"
     )
     try:
@@ -1024,35 +1048,60 @@ with tabs[6]:
     )
     agent_config = _agent_config()
     with st.expander("AI provider configuration", expanded=not bool(agent_config["api_key"])):
+        provider_options = ["OpenAI-compatible", "Ollama (local)"]
+        provider_index = 1 if agent_config["provider"] == "ollama" else 0
+        provider_choice = st.selectbox(
+            "AI provider",
+            provider_options,
+            index=provider_index,
+            key="agent_provider"
+        )
+        selected_provider = "ollama" if provider_choice == "Ollama (local)" else "openai"
+        if selected_provider != agent_config["provider"]:
+            st.session_state.pop("agent_base_url", None)
+            st.session_state.pop("agent_model", None)
+            agent_config = _agent_config()
+
+        api_key_setting = "agent_ollama_api_key" if selected_provider == "ollama" else "agent_api_key"
+        api_key_label = "Optional local API key" if selected_provider == "ollama" else "OpenAI-compatible API key"
         st.text_input(
-            "OpenAI-compatible API key",
+            api_key_label,
             type="password",
-            key="agent_api_key",
+            key=api_key_setting,
             help="Stored only in this browser session. It is not written to app.py or the database."
         )
         st.text_input(
-            "API base URL",
+            "Local Ollama API base URL" if selected_provider == "ollama" else "API base URL",
             value=agent_config["base_url"],
             key="agent_base_url"
         )
         st.text_input(
-            "Chat model",
+            "Local model name" if selected_provider == "ollama" else "Chat model",
             value=agent_config["model"],
             key="agent_model"
         )
-        st.text_input(
-            "Transcription model",
-            value=agent_config["transcription_model"],
-            key="agent_transcription_model"
-        )
+        if selected_provider == "openai":
+            st.text_input(
+                "Transcription model",
+                value=agent_config["transcription_model"],
+                key="agent_transcription_model"
+            )
         if st.button("Clear stored provider configuration"):
-            for key in ("agent_api_key", "agent_base_url", "agent_model", "agent_transcription_model"):
+            for key in (
+                "agent_api_key", "agent_ollama_api_key", "agent_base_url",
+                "agent_model", "agent_transcription_model"
+            ):
                 st.session_state.pop(key, None)
             st.rerun()
 
     agent_config = _agent_config()
     if agent_config["api_key"]:
-        st.caption("AI provider credentials detected. API keys are read from environment variables and are not displayed.")
+        st.caption("Provider credentials detected. API keys are not displayed.")
+    elif agent_config["provider"] == "ollama":
+        st.caption(
+            "Local mode sends prompts and candidate information to the Ollama server at "
+            f"{agent_config['base_url']}. No API key is required by default."
+        )
     else:
         st.info("Configure OPENAI_API_KEY, OPENAI_BASE_URL (optional), and OPENAI_MODEL before sending a request.")
 
