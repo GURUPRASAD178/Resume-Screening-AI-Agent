@@ -436,7 +436,7 @@ AGENT_ALLOWED_STATUSES = {"Reviewing", "Shortlisted", "Interview", "On hold"}
 
 def _agent_config():
     provider_setting = str(
-        st.session_state.get("agent_provider", os.getenv("AI_PROVIDER", "openai"))
+        st.session_state.get("agent_provider", os.getenv("AI_PROVIDER", "ollama"))
     ).strip().lower()
     provider = "ollama" if provider_setting in {"ollama", "ollama (local)"} else "openai"
     api_key_setting = "agent_ollama_api_key" if provider == "ollama" else "agent_api_key"

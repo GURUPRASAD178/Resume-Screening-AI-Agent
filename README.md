@@ -128,13 +128,26 @@ Open the local URL shown by Streamlit, usually `http://localhost:8501`.
 
 ### Optional AI Agent
 
-The **AI Agent** tab supports an OpenAI-compatible Chat Completions endpoint with tool-calling support, or a local Ollama server with a tool-calling model. In the AI Agent tab, choose the provider. The existing remote-provider setup remains:
+The **AI Agent** defaults to a local Ollama server, using a model with tool-calling support. No OpenAI API key is needed for local chat. An OpenAI-compatible remote provider remains available as an opt-in alternative by setting `AI_PROVIDER=openai` or choosing it in the AI Agent tab.
 
-For local development, you can also place these values in a `.env` file in the project root. The app loads `.env` automatically; it should never be committed.
+For local development, install [Ollama](https://ollama.com/), start its local server, and download a model that supports tool calling:
+
+```powershell
+ollama pull qwen3:8b
+$env:OLLAMA_BASE_URL = "http://localhost:11434/v1"
+$env:OLLAMA_MODEL = "qwen3:8b"
+py -m streamlit run app.py
+```
+
+Ollama defaults to `http://localhost:11434/v1` and `qwen3:8b`; setting these environment variables is optional unless you use a different local endpoint or model. You can also set `AI_PROVIDER=ollama` explicitly. Local mode sends prompts and candidate information to your Ollama server. Model availability and performance depend on your machine.
+
+### Optional remote provider
+
+The remote provider uses an OpenAI-compatible Chat Completions endpoint. Set `AI_PROVIDER=openai` to select it. These optional remote-provider settings can go in a `.env` file in the project root; the app loads `.env` automatically, and it should never be committed.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `OPENAI_API_KEY` | API key for the configured provider (required) | None |
+| `OPENAI_API_KEY` | API key for the remote provider (required only when selected) | None |
 | `OPENAI_BASE_URL` | Provider API base URL | `https://api.openai.com/v1` |
 | `OPENAI_MODEL` | Provider model name; it must support tool calling | `gpt-4o-mini` |
 | `OPENAI_TRANSCRIPTION_MODEL` | Audio transcription model used for recorded prompts | `whisper-1` |
@@ -150,17 +163,7 @@ $env:OPENAI_MODEL = "gpt-4o-mini"
 py -m streamlit run app.py
 ```
 
-For local use, install [Ollama](https://ollama.com/), start its local server, and download a model that supports tool calling. For example:
-
-```powershell
-ollama pull qwen3:8b
-$env:AI_PROVIDER = "ollama"
-$env:OLLAMA_BASE_URL = "http://localhost:11434/v1"
-$env:OLLAMA_MODEL = "qwen3:8b"
-py -m streamlit run app.py
-```
-
-The local provider defaults to `http://localhost:11434/v1` and `qwen3:8b`, and does not require an API key unless your Ollama server is configured to require one. In the provider configuration, choose **Ollama (local)**. Local mode sends prompts and candidate information to that Ollama server instead of the remote provider. Ensure the selected model supports OpenAI-compatible tool calling; model availability and performance depend on your machine. Voice transcription remains available only through the configured remote transcription provider.
+The local provider does not require an API key unless your Ollama server is configured to require one. Ensure the selected model supports OpenAI-compatible tool calling. Voice transcription remains available only through the configured remote transcription provider; local chat itself does not send requests to that provider.
 
 In the AI Agent tab, enable the data-sharing consent checkbox before sending a prompt. The provider may receive the prompt, job description, candidate names, screening summaries, and only the resume excerpts requested by the agent. Review the provider's data-handling terms before use. The agent cannot set a candidate to **Not selected**; any other proposed status or recruiter-note change must be explicitly confirmed in the interface before it is saved. Candidate decisions remain the recruiter's responsibility.
 
