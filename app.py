@@ -428,7 +428,43 @@ AGENT_TOOLS = [
                 "additionalProperties": False
             }
         }
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+                "name": "compare_candidate_profiles",
+                "description": "Compare named candidates from the current screening results using evidence already in the session.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "candidates": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "minItems": 2,
+                            "maxItems": 6,
+                            "description": "Candidate names or resume filenames."
+                        }
+                    },
+                    "required": ["candidates"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "create_interview_plan",
+                "description": "Create a recruiter interview plan for one candidate from matched skills and missing skills.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "candidate": {"type": "string", "description": "Exact candidate name or resume filename."}
+                    },
+                    "required": ["candidate"],
+                    "additionalProperties": False
+                }
+            }
+        }
 ]
 
 AGENT_ALLOWED_STATUSES = {"Reviewing", "Shortlisted", "Interview", "On hold"}
@@ -720,6 +756,64 @@ def _agent_tool_result(name, arguments, conn):
             "note": note
         }
 
+    if name == "compare_candidate_profiles":
+        requested = [str(value).strip() for value in arguments.get("candidates", []) if str(value).strip()]
+        results = st.session_state.get("results", [])
+        if not requested:
+            return {"error": "Provide at least two candidate names or filenames."}
+        selected = []
+        for value in requested:
+            match = next(
+                (
+                    item for item in results
+                    if value.casefold() in {
+                        str(item["profile"]["name"]).casefold(),
+                        str(item["filename"]).casefold()
+                    }
+                ),
+                None
+            )
+            if match:
+                selected.append(match)
+        if len(selected) < 2:
+            return {"error": "At least two exact names or filenames must match the current screening results."}
+        return {
+            "job_role": st.session_state.get("role", ""),
+            "candidates": [
+                {
+                    "name": item["profile"]["name"],
+                    "filename": item["filename"],
+                    "score_out_of_100": item["score"],
+                    "matched_skills": item["matched"],
+                    "missing_skills": item["missing"],
+                    "experience_years": item["profile"]["experience"],
+                    "score_contributions": item["parts"]
+                }
+                for item in selected
+            ]
+        }
+
+    if name == "create_interview_plan":
+        candidate = str(arguments.get("candidate", "")).strip()
+        results = st.session_state.get("results", [])
+        match = next(
+            (
+                item for item in results
+                if candidate.casefold() in {
+                    str(item["profile"]["name"]).casefold(),
+                    str(item["filename"]).casefold()
+                }
+            ),
+            None
+        ) if candidate else None
+        if not match:
+            return {"error": "No exact candidate name or filename was found in the current screening results."}
+        return {
+            "candidate": match["profile"]["name"],
+            "filename": match["filename"],
+            "questions": interview_questions(match)
+        }
+
     return {"error": "Unknown tool."}
 
 
@@ -785,8 +879,8 @@ def confirm_agent_update(action, conn):
 
 
 conn = db()
-st.title("🧠 AI Resume Screening Agent")
-st.caption("Explainable candidate ranking • Recruitment workflow • Human-in-the-loop")
+st.title("🧠 AI Recruiting Agent")
+st.caption("Agent-led candidate review • Explainable ranking • Human-in-the-loop workflow")
 tabs = st.tabs(["Screen resumes", "Compare candidates", "Interview assistant", "Candidate database", "Reports & exports", "Methodology", "AI Agent"])
 
 with tabs[0]:
@@ -1109,6 +1203,26 @@ with tabs[6]:
         "I consent to sending my prompts and the candidate data needed to answer them to the configured AI provider.",
         key="agent_data_consent"
     )
+    st.markdown("**Start a review**")
+    quick_actions = st.columns(3)
+    quick_prompts = [
+        ("Review top candidates", "Review the top 5 candidates from the current screening results. Summarize strengths and evidence, identify risks, and recommend an interview sequence. Do not reject anyone."),
+        ("Compare finalists", "Compare the top 3 candidates from the current screening results across skills, experience, and score evidence."),
+        ("Prepare interview", "Create an evidence-based interview plan for the highest-ranked candidate.")
+    ]
+    for column, (label, prompt_text) in zip(quick_actions, quick_prompts):
+        if column.button(label, use_container_width=True):
+            if not consent:
+                st.error("Enable the data-sharing consent checkbox before starting an agent task.")
+            elif st.session_state.get("agent_pending_action"):
+                st.error("Confirm or cancel the pending candidate update before starting another request.")
+            else:
+                history.append({"role": "user", "content": prompt_text})
+                try:
+                    run_agent_turn(history, conn)
+                    st.rerun()
+                except (ValueError, RuntimeError) as error:
+                    st.error(str(error))
     if st.button("Clear agent conversation"):
         st.session_state.agent_history = []
         st.session_state.pop("agent_pending_action", None)
