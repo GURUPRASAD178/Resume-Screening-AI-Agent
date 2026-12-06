@@ -18,6 +18,9 @@ Upload PDF or DOCX resumes, configure the scoring model, compare candidates, man
 - **Side-by-side comparisons** with interactive Plotly visualizations
 - **Candidate-specific interview prompts** based on matched skills and gaps
 - **AI agent** for evidence-grounded recruiter assistance with confirmation-gated record updates
+- **Agent scorecards** for structured strengths, gaps, unknowns, and interview priorities
+- **Agent tool trace** to make tool-driven reasoning and evidence use inspectable
+- **Human-approved update audit trail** for confirmed candidate status and note changes
 - **Voice features** for spoken summaries, interview questions, assistant responses, and voice prompts
 - **Local recruitment pipeline** with statuses and recruiter notes
 - **Consolidated exports** as PDF, Excel, and CSV
@@ -166,6 +169,8 @@ py -m streamlit run app.py
 The local provider does not require an API key unless your Ollama server is configured to require one. Ensure the selected model supports OpenAI-compatible tool calling. Voice transcription remains available only through the configured remote transcription provider; local chat itself does not send requests to that provider.
 
 In the AI Agent tab, enable the data-sharing consent checkbox before sending a prompt. The provider may receive the prompt, job description, candidate names, screening summaries, and only the resume excerpts requested by the agent. Review the provider's data-handling terms before use. The agent cannot set a candidate to **Not selected**; any other proposed status or recruiter-note change must be explicitly confirmed in the interface before it is saved. Candidate decisions remain the recruiter's responsibility.
+
+The agent plans the minimum evidence needed for a request, separates observed evidence from inference and uncertainty, and exposes a tool-use trace for review. Structured candidate scorecards summarize strengths, gaps, experience evidence, and interview priorities without making an automatic hiring decision. Confirmed candidate updates are recorded in the local `agent_audit` table with a timestamp and human-confirmation marker.
 
 You can enter the API key directly in the **AI provider configuration** expander. It is password-masked and kept only in the Streamlit session; do not paste keys into source code or commit them. For server-managed deployments, you can instead set `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_TRANSCRIPTION_MODEL` as environment variables or Streamlit secrets.
 
