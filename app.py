@@ -391,6 +391,30 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "create_recruiting_brief",
+            "description": "Create a structured, evidence-based review brief for the top candidates in the current screening run.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "candidate_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10,
+                        "description": "Number of highest-ranked candidates to include."
+                    },
+                    "include_evidence": {
+                        "type": "boolean",
+                        "description": "Include short resume excerpts for the candidate's strongest matches and gaps."
+                    }
+                },
+                "required": ["candidate_count"],
+                "additionalProperties": False
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_screening_results",
             "description": "Get the current session's ranked candidate summaries and job criteria.",
             "parameters": {"type": "object", "properties": {}, "additionalProperties": False}
@@ -639,9 +663,27 @@ def _agent_request(messages):
             raise ValueError("OLLAMA_BASE_URL and OLLAMA_MODEL must not be empty.")
         raise ValueError("OPENAI_BASE_URL and OPENAI_MODEL must not be empty.")
 
+    live_context = {
+        "role": st.session_state.get("role", ""),
+        "job_description": st.session_state.get("jd", ""),
+        "screening_candidates": [
+            {
+                "name": item["profile"]["name"],
+                "filename": item["filename"],
+                "score": item["score"],
+                "matched_skills": item["matched"][:8],
+                "missing_skills": item["missing"][:8],
+                "experience_years": item["profile"]["experience"]
+            }
+            for item in st.session_state.get("results", [])[:10]
+        ]
+    }
     payload = json.dumps({
         "model": config["model"],
-        "messages": [{"role": "system", "content": AGENT_SYSTEM_PROMPT}] + messages,
+        "messages": [
+            {"role": "system", "content": AGENT_SYSTEM_PROMPT},
+            {"role": "system", "content": "Live session context:\n" + json.dumps(live_context, ensure_ascii=False)}
+        ] + messages,
         "tools": AGENT_TOOLS,
         "tool_choice": "auto",
         "parallel_tool_calls": False,
@@ -676,6 +718,59 @@ def _agent_request(messages):
 
 
 def _agent_tool_result(name, arguments, conn):
+    if name == "create_recruiting_brief":
+        try:
+            candidate_count = int(arguments.get("candidate_count", 5))
+        except (TypeError, ValueError):
+            return {"error": "candidate_count must be an integer."}
+        candidate_count = max(1, min(candidate_count, 10))
+        include_evidence = arguments.get("include_evidence", True) is True
+        results = st.session_state.get("results", [])
+        if not results:
+            return {"message": "No screening results are available. Run resume screening before creating a recruiting brief."}
+
+        selected = results[:candidate_count]
+        brief = []
+        for item in selected:
+            record = conn.execute(
+                "SELECT resume_text FROM candidates WHERE filename=? ORDER BY created DESC LIMIT 1",
+                (item["filename"],)
+            ).fetchone()
+            candidate_brief = {
+                "rank": results.index(item) + 1,
+                "name": item["profile"]["name"],
+                "filename": item["filename"],
+                "score_out_of_100": item["score"],
+                "matched_skills": item["matched"],
+                "missing_skills": item["missing"],
+                "experience_years": item["profile"]["experience"],
+                "experience_detection": item["profile"]["experience_source"],
+                "score_contributions": item["parts"],
+                "human_review_required": True
+            }
+            if include_evidence and record:
+                resume_text = record[0] or ""
+                evidence_terms = item["matched"][:4] + item["missing"][:3]
+                excerpts = []
+                for term in evidence_terms:
+                    for line in resume_text.splitlines():
+                        clean_line = re.sub(r"\s+", " ", line).strip()
+                        if len(clean_line) >= 30 and term.casefold() in clean_line.casefold():
+                            clean_line = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email redacted]", clean_line)
+                            clean_line = re.sub(r"\+?\d[\d\s().-]{8,}\d", "[phone redacted]", clean_line)
+                            excerpts.append(clean_line[:500])
+                            break
+                candidate_brief["resume_evidence"] = list(dict.fromkeys(excerpts))[:7]
+            brief.append(candidate_brief)
+        return {
+            "role": st.session_state.get("role", ""),
+            "job_description": st.session_state.get("jd", ""),
+            "brief_type": "structured_recruiting_review",
+            "candidate_count": len(brief),
+            "candidates": brief,
+            "decision_rule": "No automatic rejection or hiring decision. Use consistent, job-related evidence and human judgment."
+        }
+
     if name == "get_screening_results":
         results = st.session_state.get("results", [])
         if not results:
@@ -882,7 +977,7 @@ def _agent_tool_result(name, arguments, conn):
     return {"error": "Unknown tool."}
 
 
-def run_agent_turn(history, conn):
+def run_agent_turn(history, conn, status_widget=None):
     st.session_state.agent_run_trace = []
     for _ in range(6):
         message = _agent_request(history)
@@ -895,22 +990,27 @@ def run_agent_turn(history, conn):
         if not tool_calls:
             if not message.get("content"):
                 raise RuntimeError("AI provider returned an empty assistant response.")
+            if status_widget is not None:
+                status_widget.update(label="Review complete", state="complete")
             return
 
         for call in tool_calls:
             call_id = call.get("id", "")
             function = call.get("function", {})
+            tool_name = function.get("name", "unknown")
+            if status_widget is not None:
+                status_widget.update(label=f"Agent is using {tool_name}...", state="running")
             arguments = {}
             try:
                 raw_arguments = function.get("arguments", "{}")
                 arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
                 if not isinstance(arguments, dict):
                     raise ValueError("Tool arguments must be a JSON object.")
-                result = _agent_tool_result(function.get("name", ""), arguments, conn)
+                result = _agent_tool_result(tool_name, arguments, conn)
             except (json.JSONDecodeError, TypeError, ValueError) as error:
                 result = {"error": str(error)}
             st.session_state.agent_run_trace.append({
-                "tool": function.get("name", "unknown"),
+                "tool": tool_name,
                 "arguments": arguments if "arguments" in locals() else {},
                 "result": result
             })
@@ -924,6 +1024,15 @@ def run_agent_turn(history, conn):
                 "content": json.dumps(result, ensure_ascii=False)
             })
     raise RuntimeError("The agent reached its tool-call limit. Ask a narrower question and try again.")
+
+
+def run_agent_turn_with_status(history, conn):
+    with st.status("Agent is planning the review...", expanded=True) as status_widget:
+        try:
+            run_agent_turn(history, conn, status_widget=status_widget)
+        except Exception as error:
+            status_widget.update(label="Agent review stopped", state="error")
+            raise error
 
 
 def confirm_agent_update(action, conn):
@@ -1292,7 +1401,7 @@ with tabs[6]:
     st.markdown("**Start a review**")
     quick_actions = st.columns(3)
     quick_prompts = [
-        ("Review top candidates", "Review the top 5 candidates from the current screening results. Summarize strengths and evidence, identify risks, and recommend an interview sequence. Do not reject anyone."),
+        ("Create candidate brief", "Create a structured recruiting brief for the top 5 candidates. Use the recruiting brief tool, summarize observed strengths and gaps with resume evidence, identify unknowns and interview priorities, and recommend an interview sequence. Do not reject anyone."),
         ("Compare finalists", "Compare the top 3 candidates from the current screening results across skills, experience, and score evidence."),
         ("Prepare interview", "Create an evidence-based interview plan for the highest-ranked candidate.")
     ]
@@ -1305,7 +1414,7 @@ with tabs[6]:
             else:
                 history.append({"role": "user", "content": prompt_text})
                 try:
-                    run_agent_turn(history, conn)
+                    run_agent_turn_with_status(history, conn)
                     st.rerun()
                 except (ValueError, RuntimeError) as error:
                     st.error(str(error))
@@ -1351,7 +1460,7 @@ with tabs[6]:
                 })
                 st.session_state.pop("agent_pending_action", None)
                 st.session_state.pop("agent_pending_tool_call_id", None)
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
@@ -1364,7 +1473,7 @@ with tabs[6]:
             st.session_state.pop("agent_pending_action", None)
             st.session_state.pop("agent_pending_tool_call_id", None)
             try:
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
@@ -1386,7 +1495,7 @@ with tabs[6]:
                 voice_prompt = transcribe_voice_audio(voice_recording)
                 st.success("Transcription: " + voice_prompt)
                 history.append({"role": "user", "content": voice_prompt})
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
@@ -1400,7 +1509,7 @@ with tabs[6]:
         else:
             history.append({"role": "user", "content": prompt})
             try:
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
