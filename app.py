@@ -49,6 +49,282 @@ load_local_env()
 
 
 st.set_page_config(page_title="AI Resume Screening Agent", page_icon="🧠", layout="wide")
+
+st.markdown("""
+<style>
+    :root {
+        --navy: #172033;
+        --indigo: #5b5bd6;
+        --violet: #7c5cfc;
+        --surface: #ffffff;
+        --muted: #68758a;
+        --line: #e8ecf4;
+        --soft: #f5f7fb;
+        --success: #16866f;
+    }
+
+    .stApp {
+        background:
+            radial-gradient(circle at 92% 4%, rgba(124, 92, 252, 0.10), transparent 22rem),
+            linear-gradient(180deg, #f8f9fd 0%, #f3f6fb 100%);
+        color: var(--navy);
+    }
+
+    .block-container {
+        max-width: 1180px;
+        padding-top: 1.35rem;
+        padding-bottom: 3.5rem;
+    }
+
+    [data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    [data-testid="stToolbar"] {
+        right: 1rem;
+    }
+
+    .recruiting-header {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2rem;
+        margin: 0 0 1.1rem 0;
+        padding: 1.35rem 1.5rem;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        border-radius: 18px;
+        background: linear-gradient(120deg, #1d2740 0%, #343a63 58%, #6650a9 100%);
+        box-shadow: 0 14px 36px rgba(38, 43, 74, 0.14);
+        color: white;
+    }
+
+    .recruiting-header::after {
+        content: "";
+        position: absolute;
+        width: 250px;
+        height: 250px;
+        right: -115px;
+        top: -155px;
+        border-radius: 50%;
+        border: 38px solid rgba(255, 255, 255, 0.055);
+    }
+
+    .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        flex: 0 0 auto;
+        border-radius: 15px;
+        background: rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 27px;
+    }
+
+    .brand-title {
+        margin: 0;
+        font-size: 1.55rem;
+        line-height: 1.15;
+        font-weight: 760;
+        letter-spacing: -0.025em;
+    }
+
+    .brand-subtitle {
+        margin-top: 0.35rem;
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 0.86rem;
+        letter-spacing: 0.01em;
+    }
+
+    .header-status {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.84);
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+
+    .header-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #73dfba;
+        box-shadow: 0 0 0 4px rgba(115, 223, 186, 0.12);
+    }
+
+    [data-baseweb="tab-list"] {
+        gap: 0.25rem;
+        padding: 0.35rem;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.82);
+        box-shadow: 0 6px 20px rgba(34, 43, 75, 0.04);
+    }
+
+    [data-baseweb="tab"] {
+        height: 44px;
+        border-radius: 10px;
+        font-weight: 650;
+    }
+
+    [data-baseweb="tab"]:hover {
+        background: #f4f3ff;
+    }
+
+    [data-baseweb="tab-panel"] {
+        padding-top: 1.1rem;
+    }
+
+    [data-testid="stForm"] {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--surface);
+        box-shadow: 0 8px 24px rgba(34, 43, 75, 0.055);
+        padding: 1.1rem;
+    }
+
+    [data-testid="stExpander"] {
+        border: 1px solid var(--line) !important;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.88);
+        box-shadow: 0 5px 18px rgba(34, 43, 75, 0.035);
+        margin-bottom: 0.7rem;
+        overflow: hidden;
+    }
+
+    [data-testid="stMetric"] {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: 0 8px 22px rgba(34, 43, 75, 0.055);
+        padding: 0.9rem 1rem;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: var(--muted);
+        font-weight: 650;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: var(--navy);
+        letter-spacing: -0.02em;
+    }
+
+    .stTextInput input,
+    .stTextArea textarea,
+    [data-baseweb="select"] > div {
+        border-radius: 10px !important;
+        border-color: #dde3ee !important;
+        background: #fff !important;
+    }
+
+    [data-testid="stFileUploader"] {
+        border: 1px dashed #cbd3e3;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.72);
+        padding: 0.35rem;
+    }
+
+    [data-testid="stFileUploader"]:hover {
+        border-color: var(--indigo);
+        background: #fdfcff;
+    }
+
+    .stButton > button,
+    [data-testid="stDownloadButton"] > button {
+        border-radius: 10px;
+        border: 1px solid #dde3ee;
+        min-height: 42px;
+        font-weight: 650;
+        transition: 160ms ease;
+        box-shadow: 0 3px 10px rgba(34, 43, 75, 0.04);
+    }
+
+    .stButton > button:hover,
+    [data-testid="stDownloadButton"] > button:hover {
+        transform: translateY(-1px);
+        border-color: #bfc7d9;
+        box-shadow: 0 8px 18px rgba(34, 43, 75, 0.09);
+    }
+
+    .stButton > button[kind="primary"],
+    [data-testid="stDownloadButton"] > button[kind="primary"] {
+        border: 0;
+        background: linear-gradient(135deg, var(--indigo), var(--violet));
+        color: white;
+    }
+
+    [data-testid="stAlert"] {
+        border-radius: 12px;
+        border-width: 1px;
+    }
+
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: white;
+    }
+
+    [data-testid="stChatMessage"] {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: white;
+        box-shadow: 0 6px 18px rgba(34, 43, 75, 0.04);
+    }
+
+    [data-testid="stStatusWidget"] {
+        border-radius: 12px;
+    }
+
+    hr {
+        border-color: var(--line);
+    }
+
+    @media (max-width: 700px) {
+        .block-container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+        .recruiting-header {
+            align-items: flex-start;
+            padding: 1.1rem;
+        }
+        .header-status {
+            display: none;
+        }
+        .brand-title {
+            font-size: 1.28rem;
+        }
+        .brand-mark {
+            width: 44px;
+            height: 44px;
+            font-size: 23px;
+        }
+        [data-baseweb="tab-list"] {
+            overflow-x: auto;
+        }
+    }
+</style>
+""", unsafe_allow_html=True)
+
 DB = "screening.db"
 
 SKILLS = {
@@ -1073,8 +1349,18 @@ def confirm_agent_update(action, conn):
 
 
 conn = db()
-st.title("🧠 AI Recruiting Agent")
-st.caption("Agent-led candidate review • Explainable ranking • Human-in-the-loop workflow")
+st.markdown("""
+<div class="recruiting-header">
+  <div class="brand-lockup">
+    <div class="brand-mark">◎</div>
+    <div>
+      <div class="brand-title">AI Recruiting Agent</div>
+      <div class="brand-subtitle">Candidate intelligence · Explainable ranking · Human-in-the-loop</div>
+    </div>
+  </div>
+  <div class="header-status"><span class="header-status-dot"></span> Screening workspace</div>
+</div>
+""", unsafe_allow_html=True)
 tabs = st.tabs(["Screen resumes", "Compare candidates", "Interview assistant", "Candidate database", "Reports & exports", "Methodology", "AI Agent"])
 
 with tabs[0]:
@@ -1153,8 +1439,22 @@ with tabs[0]:
             chart_df, x="Score", y="Candidate", orientation="h", text="Score label",
             range_x=[0, 100], title="Resume suitability score for every candidate (out of 100)"
         )
-        score_chart.update_traces(textposition="outside", cliponaxis=False)
-        score_chart.update_layout(xaxis_title="Suitability score (0–100)", yaxis_title="", height=max(400, 48 * len(chart_df)))
+        score_chart.update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            marker_color="#6758d8",
+            marker_line_width=0
+        )
+        score_chart.update_layout(
+            xaxis_title="Suitability score (0–100)",
+            yaxis_title="",
+            height=max(400, 48 * len(chart_df)),
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
+            title_font_color="#172033",
+            font={"family": "Arial, sans-serif", "color": "#68758a"},
+            margin={"l": 170, "r": 35, "t": 65, "b": 55}
+        )
         st.plotly_chart(score_chart, use_container_width=True)
 
         st.subheader("Candidate ranking and score details")
