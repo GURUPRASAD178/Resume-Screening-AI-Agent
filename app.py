@@ -49,6 +49,282 @@ load_local_env()
 
 
 st.set_page_config(page_title="AI Resume Screening Agent", page_icon="🧠", layout="wide")
+
+st.markdown("""
+<style>
+    :root {
+        --navy: #172033;
+        --indigo: #5b5bd6;
+        --violet: #7c5cfc;
+        --surface: #ffffff;
+        --muted: #68758a;
+        --line: #e8ecf4;
+        --soft: #f5f7fb;
+        --success: #16866f;
+    }
+
+    .stApp {
+        background:
+            radial-gradient(circle at 92% 4%, rgba(124, 92, 252, 0.10), transparent 22rem),
+            linear-gradient(180deg, #f8f9fd 0%, #f3f6fb 100%);
+        color: var(--navy);
+    }
+
+    .block-container {
+        max-width: 1180px;
+        padding-top: 1.35rem;
+        padding-bottom: 3.5rem;
+    }
+
+    [data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    [data-testid="stToolbar"] {
+        right: 1rem;
+    }
+
+    .recruiting-header {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2rem;
+        margin: 0 0 1.1rem 0;
+        padding: 1.35rem 1.5rem;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        border-radius: 18px;
+        background: linear-gradient(120deg, #1d2740 0%, #343a63 58%, #6650a9 100%);
+        box-shadow: 0 14px 36px rgba(38, 43, 74, 0.14);
+        color: white;
+    }
+
+    .recruiting-header::after {
+        content: "";
+        position: absolute;
+        width: 250px;
+        height: 250px;
+        right: -115px;
+        top: -155px;
+        border-radius: 50%;
+        border: 38px solid rgba(255, 255, 255, 0.055);
+    }
+
+    .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        flex: 0 0 auto;
+        border-radius: 15px;
+        background: rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 27px;
+    }
+
+    .brand-title {
+        margin: 0;
+        font-size: 1.55rem;
+        line-height: 1.15;
+        font-weight: 760;
+        letter-spacing: -0.025em;
+    }
+
+    .brand-subtitle {
+        margin-top: 0.35rem;
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 0.86rem;
+        letter-spacing: 0.01em;
+    }
+
+    .header-status {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.84);
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+
+    .header-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #73dfba;
+        box-shadow: 0 0 0 4px rgba(115, 223, 186, 0.12);
+    }
+
+    [data-baseweb="tab-list"] {
+        gap: 0.25rem;
+        padding: 0.35rem;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.82);
+        box-shadow: 0 6px 20px rgba(34, 43, 75, 0.04);
+    }
+
+    [data-baseweb="tab"] {
+        height: 44px;
+        border-radius: 10px;
+        font-weight: 650;
+    }
+
+    [data-baseweb="tab"]:hover {
+        background: #f4f3ff;
+    }
+
+    [data-baseweb="tab-panel"] {
+        padding-top: 1.1rem;
+    }
+
+    [data-testid="stForm"] {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--surface);
+        box-shadow: 0 8px 24px rgba(34, 43, 75, 0.055);
+        padding: 1.1rem;
+    }
+
+    [data-testid="stExpander"] {
+        border: 1px solid var(--line) !important;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.88);
+        box-shadow: 0 5px 18px rgba(34, 43, 75, 0.035);
+        margin-bottom: 0.7rem;
+        overflow: hidden;
+    }
+
+    [data-testid="stMetric"] {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: 0 8px 22px rgba(34, 43, 75, 0.055);
+        padding: 0.9rem 1rem;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: var(--muted);
+        font-weight: 650;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: var(--navy);
+        letter-spacing: -0.02em;
+    }
+
+    .stTextInput input,
+    .stTextArea textarea,
+    [data-baseweb="select"] > div {
+        border-radius: 10px !important;
+        border-color: #dde3ee !important;
+        background: #fff !important;
+    }
+
+    [data-testid="stFileUploader"] {
+        border: 1px dashed #cbd3e3;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.72);
+        padding: 0.35rem;
+    }
+
+    [data-testid="stFileUploader"]:hover {
+        border-color: var(--indigo);
+        background: #fdfcff;
+    }
+
+    .stButton > button,
+    [data-testid="stDownloadButton"] > button {
+        border-radius: 10px;
+        border: 1px solid #dde3ee;
+        min-height: 42px;
+        font-weight: 650;
+        transition: 160ms ease;
+        box-shadow: 0 3px 10px rgba(34, 43, 75, 0.04);
+    }
+
+    .stButton > button:hover,
+    [data-testid="stDownloadButton"] > button:hover {
+        transform: translateY(-1px);
+        border-color: #bfc7d9;
+        box-shadow: 0 8px 18px rgba(34, 43, 75, 0.09);
+    }
+
+    .stButton > button[kind="primary"],
+    [data-testid="stDownloadButton"] > button[kind="primary"] {
+        border: 0;
+        background: linear-gradient(135deg, var(--indigo), var(--violet));
+        color: white;
+    }
+
+    [data-testid="stAlert"] {
+        border-radius: 12px;
+        border-width: 1px;
+    }
+
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: white;
+    }
+
+    [data-testid="stChatMessage"] {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: white;
+        box-shadow: 0 6px 18px rgba(34, 43, 75, 0.04);
+    }
+
+    [data-testid="stStatusWidget"] {
+        border-radius: 12px;
+    }
+
+    hr {
+        border-color: var(--line);
+    }
+
+    @media (max-width: 700px) {
+        .block-container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+        .recruiting-header {
+            align-items: flex-start;
+            padding: 1.1rem;
+        }
+        .header-status {
+            display: none;
+        }
+        .brand-title {
+            font-size: 1.28rem;
+        }
+        .brand-mark {
+            width: 44px;
+            height: 44px;
+            font-size: 23px;
+        }
+        [data-baseweb="tab-list"] {
+            overflow-x: auto;
+        }
+    }
+</style>
+""", unsafe_allow_html=True)
+
 DB = "screening.db"
 
 SKILLS = {
@@ -391,6 +667,30 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "create_recruiting_brief",
+            "description": "Create a structured, evidence-based review brief for the top candidates in the current screening run.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "candidate_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10,
+                        "description": "Number of highest-ranked candidates to include."
+                    },
+                    "include_evidence": {
+                        "type": "boolean",
+                        "description": "Include short resume excerpts for the candidate's strongest matches and gaps."
+                    }
+                },
+                "required": ["candidate_count"],
+                "additionalProperties": False
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_screening_results",
             "description": "Get the current session's ranked candidate summaries and job criteria.",
             "parameters": {"type": "object", "properties": {}, "additionalProperties": False}
@@ -639,9 +939,27 @@ def _agent_request(messages):
             raise ValueError("OLLAMA_BASE_URL and OLLAMA_MODEL must not be empty.")
         raise ValueError("OPENAI_BASE_URL and OPENAI_MODEL must not be empty.")
 
+    live_context = {
+        "role": st.session_state.get("role", ""),
+        "job_description": st.session_state.get("jd", ""),
+        "screening_candidates": [
+            {
+                "name": item["profile"]["name"],
+                "filename": item["filename"],
+                "score": item["score"],
+                "matched_skills": item["matched"][:8],
+                "missing_skills": item["missing"][:8],
+                "experience_years": item["profile"]["experience"]
+            }
+            for item in st.session_state.get("results", [])[:10]
+        ]
+    }
     payload = json.dumps({
         "model": config["model"],
-        "messages": [{"role": "system", "content": AGENT_SYSTEM_PROMPT}] + messages,
+        "messages": [
+            {"role": "system", "content": AGENT_SYSTEM_PROMPT},
+            {"role": "system", "content": "Live session context:\n" + json.dumps(live_context, ensure_ascii=False)}
+        ] + messages,
         "tools": AGENT_TOOLS,
         "tool_choice": "auto",
         "parallel_tool_calls": False,
@@ -676,6 +994,59 @@ def _agent_request(messages):
 
 
 def _agent_tool_result(name, arguments, conn):
+    if name == "create_recruiting_brief":
+        try:
+            candidate_count = int(arguments.get("candidate_count", 5))
+        except (TypeError, ValueError):
+            return {"error": "candidate_count must be an integer."}
+        candidate_count = max(1, min(candidate_count, 10))
+        include_evidence = arguments.get("include_evidence", True) is True
+        results = st.session_state.get("results", [])
+        if not results:
+            return {"message": "No screening results are available. Run resume screening before creating a recruiting brief."}
+
+        selected = results[:candidate_count]
+        brief = []
+        for item in selected:
+            record = conn.execute(
+                "SELECT resume_text FROM candidates WHERE filename=? ORDER BY created DESC LIMIT 1",
+                (item["filename"],)
+            ).fetchone()
+            candidate_brief = {
+                "rank": results.index(item) + 1,
+                "name": item["profile"]["name"],
+                "filename": item["filename"],
+                "score_out_of_100": item["score"],
+                "matched_skills": item["matched"],
+                "missing_skills": item["missing"],
+                "experience_years": item["profile"]["experience"],
+                "experience_detection": item["profile"]["experience_source"],
+                "score_contributions": item["parts"],
+                "human_review_required": True
+            }
+            if include_evidence and record:
+                resume_text = record[0] or ""
+                evidence_terms = item["matched"][:4] + item["missing"][:3]
+                excerpts = []
+                for term in evidence_terms:
+                    for line in resume_text.splitlines():
+                        clean_line = re.sub(r"\s+", " ", line).strip()
+                        if len(clean_line) >= 30 and term.casefold() in clean_line.casefold():
+                            clean_line = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email redacted]", clean_line)
+                            clean_line = re.sub(r"\+?\d[\d\s().-]{8,}\d", "[phone redacted]", clean_line)
+                            excerpts.append(clean_line[:500])
+                            break
+                candidate_brief["resume_evidence"] = list(dict.fromkeys(excerpts))[:7]
+            brief.append(candidate_brief)
+        return {
+            "role": st.session_state.get("role", ""),
+            "job_description": st.session_state.get("jd", ""),
+            "brief_type": "structured_recruiting_review",
+            "candidate_count": len(brief),
+            "candidates": brief,
+            "decision_rule": "No automatic rejection or hiring decision. Use consistent, job-related evidence and human judgment."
+        }
+
     if name == "get_screening_results":
         results = st.session_state.get("results", [])
         if not results:
@@ -882,7 +1253,7 @@ def _agent_tool_result(name, arguments, conn):
     return {"error": "Unknown tool."}
 
 
-def run_agent_turn(history, conn):
+def run_agent_turn(history, conn, status_widget=None):
     st.session_state.agent_run_trace = []
     for _ in range(6):
         message = _agent_request(history)
@@ -895,22 +1266,27 @@ def run_agent_turn(history, conn):
         if not tool_calls:
             if not message.get("content"):
                 raise RuntimeError("AI provider returned an empty assistant response.")
+            if status_widget is not None:
+                status_widget.update(label="Review complete", state="complete")
             return
 
         for call in tool_calls:
             call_id = call.get("id", "")
             function = call.get("function", {})
+            tool_name = function.get("name", "unknown")
+            if status_widget is not None:
+                status_widget.update(label=f"Agent is using {tool_name}...", state="running")
             arguments = {}
             try:
                 raw_arguments = function.get("arguments", "{}")
                 arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
                 if not isinstance(arguments, dict):
                     raise ValueError("Tool arguments must be a JSON object.")
-                result = _agent_tool_result(function.get("name", ""), arguments, conn)
+                result = _agent_tool_result(tool_name, arguments, conn)
             except (json.JSONDecodeError, TypeError, ValueError) as error:
                 result = {"error": str(error)}
             st.session_state.agent_run_trace.append({
-                "tool": function.get("name", "unknown"),
+                "tool": tool_name,
                 "arguments": arguments if "arguments" in locals() else {},
                 "result": result
             })
@@ -924,6 +1300,15 @@ def run_agent_turn(history, conn):
                 "content": json.dumps(result, ensure_ascii=False)
             })
     raise RuntimeError("The agent reached its tool-call limit. Ask a narrower question and try again.")
+
+
+def run_agent_turn_with_status(history, conn):
+    with st.status("Agent is planning the review...", expanded=True) as status_widget:
+        try:
+            run_agent_turn(history, conn, status_widget=status_widget)
+        except Exception as error:
+            status_widget.update(label="Agent review stopped", state="error")
+            raise error
 
 
 def confirm_agent_update(action, conn):
@@ -964,8 +1349,18 @@ def confirm_agent_update(action, conn):
 
 
 conn = db()
-st.title("🧠 AI Recruiting Agent")
-st.caption("Agent-led candidate review • Explainable ranking • Human-in-the-loop workflow")
+st.markdown("""
+<div class="recruiting-header">
+  <div class="brand-lockup">
+    <div class="brand-mark">◎</div>
+    <div>
+      <div class="brand-title">AI Recruiting Agent</div>
+      <div class="brand-subtitle">Candidate intelligence · Explainable ranking · Human-in-the-loop</div>
+    </div>
+  </div>
+  <div class="header-status"><span class="header-status-dot"></span> Screening workspace</div>
+</div>
+""", unsafe_allow_html=True)
 tabs = st.tabs(["Screen resumes", "Compare candidates", "Interview assistant", "Candidate database", "Reports & exports", "Methodology", "AI Agent"])
 
 with tabs[0]:
@@ -1044,8 +1439,22 @@ with tabs[0]:
             chart_df, x="Score", y="Candidate", orientation="h", text="Score label",
             range_x=[0, 100], title="Resume suitability score for every candidate (out of 100)"
         )
-        score_chart.update_traces(textposition="outside", cliponaxis=False)
-        score_chart.update_layout(xaxis_title="Suitability score (0–100)", yaxis_title="", height=max(400, 48 * len(chart_df)))
+        score_chart.update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            marker_color="#6758d8",
+            marker_line_width=0
+        )
+        score_chart.update_layout(
+            xaxis_title="Suitability score (0–100)",
+            yaxis_title="",
+            height=max(400, 48 * len(chart_df)),
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
+            title_font_color="#172033",
+            font={"family": "Arial, sans-serif", "color": "#68758a"},
+            margin={"l": 170, "r": 35, "t": 65, "b": 55}
+        )
         st.plotly_chart(score_chart, use_container_width=True)
 
         st.subheader("Candidate ranking and score details")
@@ -1292,7 +1701,7 @@ with tabs[6]:
     st.markdown("**Start a review**")
     quick_actions = st.columns(3)
     quick_prompts = [
-        ("Review top candidates", "Review the top 5 candidates from the current screening results. Summarize strengths and evidence, identify risks, and recommend an interview sequence. Do not reject anyone."),
+        ("Create candidate brief", "Create a structured recruiting brief for the top 5 candidates. Use the recruiting brief tool, summarize observed strengths and gaps with resume evidence, identify unknowns and interview priorities, and recommend an interview sequence. Do not reject anyone."),
         ("Compare finalists", "Compare the top 3 candidates from the current screening results across skills, experience, and score evidence."),
         ("Prepare interview", "Create an evidence-based interview plan for the highest-ranked candidate.")
     ]
@@ -1305,7 +1714,7 @@ with tabs[6]:
             else:
                 history.append({"role": "user", "content": prompt_text})
                 try:
-                    run_agent_turn(history, conn)
+                    run_agent_turn_with_status(history, conn)
                     st.rerun()
                 except (ValueError, RuntimeError) as error:
                     st.error(str(error))
@@ -1351,7 +1760,7 @@ with tabs[6]:
                 })
                 st.session_state.pop("agent_pending_action", None)
                 st.session_state.pop("agent_pending_tool_call_id", None)
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
@@ -1364,7 +1773,7 @@ with tabs[6]:
             st.session_state.pop("agent_pending_action", None)
             st.session_state.pop("agent_pending_tool_call_id", None)
             try:
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
@@ -1386,7 +1795,7 @@ with tabs[6]:
                 voice_prompt = transcribe_voice_audio(voice_recording)
                 st.success("Transcription: " + voice_prompt)
                 history.append({"role": "user", "content": voice_prompt})
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
@@ -1400,7 +1809,7 @@ with tabs[6]:
         else:
             history.append({"role": "user", "content": prompt})
             try:
-                run_agent_turn(history, conn)
+                run_agent_turn_with_status(history, conn)
                 st.rerun()
             except (ValueError, RuntimeError) as error:
                 st.error(str(error))
